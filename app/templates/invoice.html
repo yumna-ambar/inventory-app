@@ -1,0 +1,6 @@
+<!DOCTYPE html><html><head><meta charset="UTF-8"><title>{{ sale.invoice_no }}</title><link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}"></head>
+<body style="padding:24px"><div class="card" style="max-width:700px;margin:auto"><div class="row"><div class="grow"><h1>{{ shop_name }}</h1><p class="sub">Invoice {{ sale.invoice_no }}<br>{{ sale.created_at.strftime('%d %b %Y, %H:%M') }}</p></div><button class="btn no-print" onclick="print()">Print</button></div>
+<p>Customer: <b>{{ sale.customer.name if sale.customer else 'Walk-in' }}</b> • {{ sale.payment_method|upper }}</p>
+<table><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Price</th><th class="r">Total</th></tr></thead><tbody>
+{% for i in sale.items %}<tr><td>{{ i.product.name }}</td><td class="r">{{ i.qty }}</td><td class="r">₹{{ '%.0f'|format(i.price) }}</td><td class="r">₹{{ '%.0f'|format(i.line_total) }}</td></tr>{% endfor %}</tbody></table>
+<p class="r">Subtotal ₹{{ '%.2f'|format(sale.subtotal) }}<br>Discount −₹{{ '%.2f'|format(sale.discount) }}<br>Tax ₹{{ '%.2f'|format(sale.tax) }}</p><h2 class="r">Total ₹{{ '%.2f'|format(sale.total) }}</h2></div></body></html>

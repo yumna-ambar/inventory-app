@@ -1,0 +1,32 @@
+{% extends "base.html" %}{% block title %}Billing{% endblock %}
+{% block content %}<h1>Quick Billing</h1><p class="sub">Click a product to add it to the cart</p>
+<div class="pos"><div>
+<div class="card row" style="padding:14px"><input id="sku" class="grow" placeholder="Type or scan SKU, press Enter (e.g. STN-002)" autofocus style="font-weight:600;letter-spacing:.02em"></div>
+<input id="q" placeholder="Or search by name…" style="margin-top:12px"><div class="prods" id="pg"></div></div>
+<div class="card" style="align-self:start;position:sticky;top:80px"><h3>Cart</h3><div id="cart"></div>
+<div class="grid" style="margin-top:12px"><select id="cust"></select><div class="row"><input id="disc" type="number" min="0" max="100" value="0" style="width:90px" title="Discount %"><span class="muted">% discount</span><input id="tax" type="number" value="18" style="width:80px"><span class="muted">% GST</span></div>
+<div class="row" id="pay">{% for m in ['cash','card','upi'] %}<span class="pill {{ 'on' if m=='cash' }}" data-m="{{m}}">{{m|upper}}</span>{% endfor %}</div>
+<div class="row"><span class="muted grow">Subtotal</span><span id="sub"></span></div><div class="row"><b class="grow">Total</b><b id="tot" style="font-size:24px"></b></div>
+<button class="btn" id="go">Complete sale</button></div></div></div>{% endblock %}
+{% block scripts %}<script>
+let P=[],C={},pm='cash';
+(async()=>{P=await api('/api/products');const cs=await api('/api/customers');$('#cust').innerHTML='<option value="">Walk-in customer</option>'+cs.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');grid()})();
+function grid(){const q=$('#q').value.toLowerCase();$('#pg').innerHTML=P.filter(p=>!q||(p.name+p.sku).toLowerCase().includes(q)).map(p=>`<div class="card prod ${p.stock<=0?'out':''}" onclick="add(${p.id})"><div class="pav">${esc(p.name[0])}</div><b>${esc(p.name)}</b><div style="color:var(--p);font-weight:700">${inr(p.price)}</div><div class="muted" style="font-size:12px">${p.stock} in stock</div></div>`).join('')}
+$('#q').oninput=grid;
+function add(id){const p=P.find(x=>x.id==id);C[id]=C[id]||{p,qty:0};if(C[id].qty>=p.stock)return toast('No more stock','error');C[id].qty++;draw()}
+function chg(id,n){C[id].qty+=n;if(C[id].qty<=0)delete C[id];else if(C[id].qty>C[id].p.stock){C[id].qty--;toast('No more stock','error')}draw()}
+function sums(){const s=Object.values(C).reduce((a,x)=>a+x.qty*x.p.price,0),d=s*(+$('#disc').value||0)/100;return[s,(s-d)*(1+(+$('#tax').value||0)/100)]}
+function draw(){$('#cart').innerHTML=Object.values(C).map(x=>`<div class="row" style="margin-bottom:8px"><span class="grow">${esc(x.p.name)}</span><button class="btn ghost sm" onclick="chg(${x.p.id},-1)">−</button><b>${x.qty}</b><button class="btn ghost sm" onclick="chg(${x.p.id},1)">＋</button><span style="width:70px" class="r">${inr(x.qty*x.p.price)}</span></div>`).join('')||'<p class="muted">Cart is empty</p>';const[s,t]=sums();$('#sub').textContent=inr(s);$('#tot').textContent=inr(t)}
+['disc','tax'].forEach(i=>$('#'+i).oninput=draw);
+$$('#pay .pill').forEach(p=>p.onclick=()=>{$$('#pay .pill').forEach(x=>x.classList.remove('on'));p.classList.add('on');pm=p.dataset.m});
+$('#go').onclick=async()=>{const items=Object.values(C).map(x=>({product_id:x.p.id,qty:x.qty,price:x.p.price}));if(!items.length)return toast('Cart is empty','error');
+ try{const r=await api('/api/cart/checkout','POST',{items,customer_id:$('#cust').value||null,discount:+$('#disc').value||0,tax_pct:+$('#tax').value||0,payment_method:pm});toast('Sale '+r.invoice+' • '+inr(r.total),'success');C={};P=await api('/api/products');grid();draw();window.open('/invoice/'+r.invoice,'_blank')}catch(e){}};
+
+function beep(ok=true){try{const a=new AudioContext(),o=a.createOscillator(),g=a.createGain();o.frequency.value=ok?880:220;g.gain.value=.08;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.12)}catch(e){}}
+function scan(code){code=(code||'').trim().toLowerCase();if(!code)return false;
+ const p=P.find(x=>x.sku.toLowerCase()===code)||(P.filter(x=>x.name.toLowerCase().includes(code)).length===1?P.find(x=>x.name.toLowerCase().includes(code)):null);
+ if(!p){beep(false);toast('No product found for "'+code+'"','error');return false}
+ const before=(C[p.id]||{}).qty||0;add(p.id);if(((C[p.id]||{}).qty||0)>before){beep();toast('Added '+p.name,'success')}return true}
+$('#sku').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();if(scan(e.target.value))e.target.value=''}});
+draw();
+</script>{% endblock %}

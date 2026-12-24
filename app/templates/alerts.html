@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block title %}Alerts{% endblock %}
+{% block content %}<div class="row"><div class="grow"><h1>Stock Alerts</h1><p class="sub">Items at or below reorder level — restock in one click</p></div></div><div class="grid g4" id="g"></div>{% endblock %}
+{% block scripts %}<script>
+async function load(){const d=await api('/api/low-stock');$('#g').innerHTML=d.items.map(p=>`<div class="card stat"><span>${esc(p.sku)}</span><b style="font-size:18px">${esc(p.name)}</b><p><span class="badge ${p.stock?'b-low':'b-out'}">${p.stock} left</span> <span class="muted">reorder at ${p.reorder_level}</span></p><button class="btn sm" onclick="restock(${p.id},${p.reorder_level*2})">Restock +${p.reorder_level*2}</button></div>`).join('')||'<div class="card">Everything is well stocked</div>'}
+async function restock(id,q){try{await api('/api/purchases','POST',{product_id:id,qty:q});toast('Restocked','success');load()}catch(e){}}
+load();
+</script>{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block title %}{{ title }}{% endblock %}
+{% block content %}<div class="row"><div class="grow"><h1>{{ title }}</h1><p class="sub">Add, search, edit and remove</p></div><button class="btn" onclick="edit()">+ Add</button></div>
+<div class="card"><input id="q" placeholder="Search…" style="margin-bottom:12px"><table><thead><tr><th>Name</th><th>Phone</th><th>Email</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
+<div class="modal" id="m"><div class="card box"><h3>{{ title }}</h3><form class="form" id="f"><input type="hidden" id="id"><div class="full"><label>Name</label><input id="name" required></div><div><label>Phone</label><input id="phone"></div><div><label>Email</label><input id="email" type="email"></div><div class="full row"><button class="btn grow">Save</button><button type="button" class="btn ghost" onclick="closeModal('m')">Cancel</button></div></form></div></div>{% endblock %}
+{% block scripts %}<script>
+const U='/api/{{ kind }}';let L=[];
+async function load(){L=await api(U);draw()}
+function draw(){const q=$('#q').value.toLowerCase();$('#tb').innerHTML=L.filter(x=>(x.name+(x.phone||'')+(x.email||'')).toLowerCase().includes(q)).map(x=>`<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.phone||'—')}</td><td>${esc(x.email||'—')}</td><td class="r"><button class="btn ghost sm" onclick="edit(${x.id})">Edit</button> <button class="btn ghost sm" onclick="del(${x.id})">Delete</button></td></tr>`).join('')||'<tr><td colspan=4 class="muted">Nothing found</td></tr>'}
+$('#q').oninput=draw;
+function edit(id){const x=L.find(y=>y.id==id)||{};$('#id').value=id||'';for(const f of['name','phone','email'])$('#'+f).value=x[f]||'';openModal('m')}
+$('#f').onsubmit=async e=>{e.preventDefault();const id=$('#id').value;try{await api(id?U+'/'+id:U,id?'PUT':'POST',{name:$('#name').value,phone:$('#phone').value,email:$('#email').value});closeModal('m');toast('Saved','success');load()}catch(e){}};
+async function del(id){if(confirm('Delete?')){try{await api(U+'/'+id,'DELETE');toast('Deleted','success');load()}catch(e){}}}
+load();
+</script>{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block title %}Reports{% endblock %}
+{% block content %}<div class="row"><div class="grow"><h1>Reports</h1><p class="sub">Sales and profit analysis</p></div>
+<select id="per" style="width:130px"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select><select id="days" style="width:130px"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select>
+<a class="btn ghost" id="ex1">↓ Sales CSV</a><a class="btn ghost" id="ex2">↓ Profit CSV</a></div>
+<div class="card" style="margin:16px 0"><canvas id="c" height="110"></canvas></div>
+<div class="card"><h3>Profit by product</h3><table><thead><tr><th>Product</th><th class="r">Qty</th><th class="r">Revenue</th><th class="r">Cost</th><th class="r">Profit</th></tr></thead><tbody id="tb"></tbody></table></div>{% endblock %}
+{% block scripts %}<script>
+let ch;async function load(){const per=$('#per').value,d=$('#days').value;
+ $('#ex1').href='/api/export/sales?days='+d;$('#ex2').href='/api/export/profit?days='+d;
+ const s=await api(`/api/reports/sales?period=${per}&days=${d}`);const k=per=='daily'?'day':per=='weekly'?'week':'month';
+ ch?.destroy();if(typeof Chart!=='undefined')ch=new Chart($('#c'),{type:'bar',data:{labels:s.map(x=>x[k]),datasets:[{label:'Revenue',data:s.map(x=>x.total),backgroundColor:'#6d4aff',borderRadius:10,borderSkipped:false}]}});
+ const p=(await api('/api/reports/profit?days='+d)).sort((a,b)=>b.profit-a.profit);
+ $('#tb').innerHTML=p.map(x=>`<tr><td>${esc(x.name)}</td><td class="r">${x.qty}</td><td class="r">${inr(x.revenue)}</td><td class="r">${inr(x.cost)}</td><td class="r" style="color:${x.profit>=0?'var(--ok)':'var(--bad)'};font-weight:600">${inr(x.profit)}</td></tr>`).join('')}
+$('#per').onchange=$('#days').onchange=load;load();
+</script>{% endblock %}

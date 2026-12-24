@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block title %}Settings{% endblock %}
+{% block content %}<h1>Settings</h1><p class="sub">Shop preferences</p><div class="card" style="max-width:560px"><form class="form" id="f">
+<div class="full"><label>Shop name</label><input id="shop_name"></div><div><label>GST / Tax %</label><input id="tax_pct" type="number"></div><div><label>Low stock threshold</label><input id="low_stock_threshold" type="number"></div>
+<div class="full"><button class="btn">Save settings</button></div></form></div>{% endblock %}
+{% block scripts %}<script>
+const F=['shop_name','tax_pct','low_stock_threshold'];api('/api/settings').then(d=>F.forEach(f=>$('#'+f).value=d[f]??''));
+$('#f').onsubmit=async e=>{e.preventDefault();const b={};F.forEach(f=>b[f]=$('#'+f).value);try{await api('/api/settings','POST',b);toast('Settings saved','success')}catch(e){}}
+</script>{% endblock %}

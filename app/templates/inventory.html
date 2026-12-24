@@ -1,0 +1,39 @@
+{% extends "base.html" %}{% block title %}Inventory{% endblock %}
+{% block content %}<div class="row"><div class="grow"><h1>Inventory</h1><p class="sub">Search, sort, edit and adjust stock</p></div><button class="btn" onclick="edit()">+ Add product</button></div>
+<div class="card row" style="margin-bottom:16px"><input class="grow" id="q" placeholder="Search name or SKU…"><select id="cat" style="width:190px"></select><select id="stk" style="width:160px"><option value="">All stock</option><option value="low">Low stock</option><option value="out">Out of stock</option></select></div>
+<div class="card" style="overflow:auto"><table><thead><tr><th data-k="sku">SKU ↕</th><th data-k="name">Product ↕</th><th data-k="category">Category ↕</th><th data-k="price">Price ↕</th><th data-k="stock">Stock ↕</th><th></th></tr></thead><tbody id="tb"></tbody></table><p class="muted" id="cnt"></p></div>
+<div class="modal" id="m"><div class="card box"><h3 id="mt">Product</h3><form class="form" id="pf"><input type="hidden" id="id">
+<div><label>SKU</label><input id="sku" required></div><div><label>Name</label><input id="name" required></div>
+<div><label>Category</label><select id="category_id"></select></div><div><label>Supplier</label><select id="supplier_id"></select></div>
+<div><label>Cost price</label><input id="cost_price" type="number" step="any" value="0"></div><div><label>Selling price</label><input id="price" type="number" step="any" required></div>
+<div><label>Opening stock</label><input id="stock" type="number" value="0"></div><div><label>Reorder level</label><input id="reorder_level" type="number" value="10"></div>
+<div class="full row"><button class="btn grow">Save</button><button type="button" class="btn ghost" onclick="closeModal('m')">Cancel</button></div></form></div></div>
+{% endblock %}
+{% block scripts %}<script>
+let P=[],sort={k:'name',d:1};
+async function init(){const [c,s]=await Promise.all([api('/api/categories'),api('/api/suppliers')]);
+ $('#cat').innerHTML='<option value="">All categories</option>'+c.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
+ $('#category_id').innerHTML=c.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
+ $('#supplier_id').innerHTML='<option value="">—</option>'+s.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
+ $('#q').value=new URLSearchParams(location.search).get('q')||'';load()}
+async function load(){P=await api('/api/products');draw()}
+function draw(){const q=$('#q').value.toLowerCase(),c=$('#cat').value,s=$('#stk').value;
+ let r=P.filter(p=>(!q||(p.name+p.sku).toLowerCase().includes(q))&&(!c||p.category_id==c)&&(!s||(s=='out'?p.stock<=0:p.is_low)));
+ r.sort((a,b)=>(a[sort.k]>b[sort.k]?1:-1)*sort.d);
+ $('#tb').innerHTML=r.map(p=>{const pct=Math.min(100,p.stock/Math.max(p.reorder_level*3,1)*100);
+ return `<tr><td class="muted">${esc(p.sku)}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.category||'—')}</td><td>${inr(p.price)}</td>
+ <td><span class="badge ${p.stock<=0?'b-out':p.is_low?'b-low':'b-ok'}">${p.stock} ${esc(p.unit)}</span><div class="bar"><i style="width:${pct}%"></i></div></td>
+ <td class="r"><button class="btn ghost sm" onclick="adj(${p.id},1)">＋</button> <button class="btn ghost sm" onclick="adj(${p.id},-1)">−</button> <button class="btn ghost sm" onclick="edit(${p.id})">Edit</button> <button class="btn ghost sm" onclick="del(${p.id})">Delete</button></td></tr>`}).join('')||'<tr><td colspan=6 class="muted">No products match</td></tr>';
+ $('#cnt').textContent=r.length+' of '+P.length+' products'}
+['q','cat','stk'].forEach(i=>$('#'+i).addEventListener('input',draw));
+$$('th[data-k]').forEach(th=>th.onclick=()=>{sort={k:th.dataset.k,d:sort.k==th.dataset.k?-sort.d:1};draw()});
+async function adj(id,n){try{await api(`/api/products/${id}/adjust`,'POST',{change:n,reason:'adjustment'});toast('Stock updated','success');load()}catch(e){}}
+async function del(id){if(confirm('Delete this product?')){try{await api('/api/products/'+id,'DELETE');toast('Deleted','success');load()}catch(e){}}}
+function edit(id){const p=P.find(x=>x.id==id)||{};$('#mt').textContent=id?'Edit product':'Add product';$('#id').value=id||'';
+ for(const f of ['sku','name','category_id','supplier_id','cost_price','price','stock','reorder_level'])$('#'+f).value=p[f]??({cost_price:0,stock:0,reorder_level:10}[f]??'');
+ $('#sku').disabled=$('#stock').disabled=!!id;openModal('m')}
+$('#pf').onsubmit=async e=>{e.preventDefault();const id=$('#id').value,b={};
+ for(const f of ['sku','name','category_id','supplier_id','cost_price','price','stock','reorder_level'])b[f]=$('#'+f).value||null;
+ try{await api(id?'/api/products/'+id:'/api/products',id?'PUT':'POST',b);closeModal('m');toast('Saved','success');load()}catch(e){}}
+init();
+</script>{% endblock %}

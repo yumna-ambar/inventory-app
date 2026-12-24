@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block title %}Purchases{% endblock %}
+{% block content %}<h1>Purchases</h1><p class="sub">Record incoming stock</p>
+<div class="card row" style="margin-bottom:16px"><select id="p" class="grow"></select><select id="s" style="width:200px"></select><input id="qty" type="number" min="1" placeholder="Qty" style="width:100px"><input id="cost" type="number" placeholder="Cost" style="width:110px"><button class="btn" id="go">Add stock</button></div>
+<div class="card"><table><thead><tr><th>When</th><th>Product</th><th>Type</th><th class="r">Qty</th></tr></thead><tbody id="tb"></tbody></table></div>{% endblock %}
+{% block scripts %}<script>
+async function load(){$('#tb').innerHTML=(await api('/api/purchases')).map(m=>`<tr><td class="muted">${m.at}</td><td>${esc(m.product)}</td><td>${m.reason}</td><td class="r"><span class="badge b-ok">+${m.change}</span></td></tr>`).join('')}
+(async()=>{const[p,s]=await Promise.all([api('/api/products'),api('/api/suppliers')]);$('#p').innerHTML=p.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');$('#s').innerHTML='<option value="">Supplier</option>'+s.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');load()})();
+$('#go').onclick=async()=>{try{await api('/api/purchases','POST',{product_id:+$('#p').value,qty:+$('#qty').value,supplier_id:$('#s').value||null,cost_price:+$('#cost').value||0});toast('Stock added','success');load()}catch(e){}}
+</script>{% endblock %}

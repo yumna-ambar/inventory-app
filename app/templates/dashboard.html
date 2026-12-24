@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% block title %}Dashboard{% endblock %}
+{% block content %}<h1>Dashboard</h1><p class="sub">Live overview of your shop</p>
+<div class="grid g4"><div class="card stat"><span>Today's sales</span><b id="s1">0</b><span id="s1c"></span></div>
+<div class="card stat"><span>Last 7 days</span><b id="s2">0</b></div><div class="card stat"><span>Last 30 days</span><b id="s3">0</b></div>
+<div class="card stat"><span>Products</span><b id="s4">0</b><span id="s4l"></span></div></div>
+<div class="grid g2" style="margin-top:16px"><div class="card"><h3>Sales trend (7 days)</h3><canvas id="c1" height="170"></canvas></div>
+<div class="card"><h3>Revenue by category</h3><canvas id="c2" height="170"></canvas></div>
+<div class="card"><h3>Top sellers</h3><canvas id="c3" height="170"></canvas></div>
+<div class="card"><h3>Low stock <a href="/alerts" class="muted" style="font-size:13px;float:right">View all →</a></h3><table><tbody id="low"></tbody></table></div></div>
+<div class="card" style="margin-top:16px"><h3>Recent sales</h3><div style="overflow:auto"><table><thead><tr><th>Invoice</th><th>Customer</th><th>Payment</th><th>Time</th><th class="r">Amount</th></tr></thead><tbody id="rec"></tbody></table></div></div>
+{% endblock %}
+{% block scripts %}<script>
+const pal=['#6d4aff','#00c2e0','#f59e0b','#12b981','#f43f5e','#ec4899'];
+api('/api/dashboard').then(d=>{
+ countUp($('#s1'),d.today_sales);$('#s1c').textContent=d.today_count+' transactions';countUp($('#s2'),d.week_sales);countUp($('#s3'),d.month_sales);
+ countUp($('#s4'),d.total_products,n=>Math.round(n));$('#s4l').innerHTML=d.low_stock?`<span style="color:var(--bad)">${d.low_stock} low on stock</span>`:'All stocked';
+ if(typeof Chart!=='undefined'){new Chart($('#c1'),{type:'line',data:{labels:d.trend.map(t=>t.date),datasets:[{data:d.trend.map(t=>t.total),borderColor:'#7c3aed',backgroundColor:grad($('#c1')),fill:true,tension:.42,borderWidth:3}]},options:{plugins:{legend:{display:false}}}});
+ new Chart($('#c2'),{type:'doughnut',data:{labels:d.cat_data.map(c=>c.category),datasets:[{data:d.cat_data.map(c=>c.revenue),backgroundColor:pal,borderWidth:0,hoverOffset:10}]},options:{cutout:'72%'}});
+ new Chart($('#c3'),{type:'bar',data:{labels:d.top_sellers.slice(0,6).map(t=>t.name),datasets:[{data:d.top_sellers.slice(0,6).map(t=>t.qty),backgroundColor:'#00c2e0',borderRadius:10,borderSkipped:false}]},options:{indexAxis:'y',plugins:{legend:{display:false}}}});}
+ $('#low').innerHTML=d.low_stock_items.map(i=>`<tr><td>${esc(i.name)}</td><td class="muted">${esc(i.sku)}</td><td class="r"><span class="badge ${i.stock?'b-low':'b-out'}">${i.stock} left</span></td></tr>`).join('')||'<tr><td class="muted">All good </td></tr>';
+ $('#rec').innerHTML=d.recent_sales.map(s=>`<tr><td><a href="/invoice/${s.invoice}" style="color:var(--p);font-weight:600">${s.invoice}</a></td><td>${esc(s.customer)}</td><td style="text-transform:capitalize">${s.method}</td><td class="muted">${s.at}</td><td class="r">${inr(s.total)}</td></tr>`).join('')||'<tr><td colspan=5 class="muted">No sales yet</td></tr>';
+});
+</script>{% endblock %}

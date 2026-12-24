@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% block title %}Profit{% endblock %}
+{% block content %}<div class="row"><div class="grow"><h1>Profit Dashboard</h1><p class="sub">Margin by product and category</p></div>
+<select id="days" style="width:140px"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select></div>
+<div class="grid g4"><div class="card stat"><span>Revenue</span><b id="a1">0</b></div><div class="card stat"><span>Cost of goods</span><b id="a2">0</b></div><div class="card stat"><span>Net profit</span><b id="a3" style="color:var(--ok)">0</b></div><div class="card stat"><span>Overall margin</span><b id="a4">0%</b></div></div>
+<div class="grid g2" style="margin-top:18px"><div class="card"><h3>Revenue vs profit by category</h3><canvas id="c1" height="190"></canvas></div><div class="card"><h3>Margin % by category</h3><canvas id="c2" height="190"></canvas></div>
+<div class="card"><h3>Top 5 performers</h3><div id="best"></div></div><div class="card"><h3>Needs attention (lowest profit)</h3><div id="worst"></div></div></div>
+<div class="card" style="margin-top:18px;overflow:auto"><h3>All products</h3><table><thead><tr><th>Product</th><th>Category</th><th class="r">Sold</th><th class="r">Revenue</th><th class="r">Profit</th><th>Margin</th></tr></thead><tbody id="tb"></tbody></table></div>{% endblock %}
+{% block scripts %}<script>
+let c1,c2;const item=p=>`<div class="row" style="padding:9px 0;border-bottom:1px solid var(--line)"><span class="grow"><b>${esc(p.name)}</b><br><span class="muted" style="font-size:12px">${esc(p.category)} • ${p.margin}% margin</span></span><b style="color:${p.profit>=0?'var(--ok)':'var(--bad)'}">${inr(p.profit)}</b></div>`;
+async function load(){const d=await api('/api/reports/profit-summary?days='+$('#days').value);
+ countUp($('#a1'),d.revenue);countUp($('#a2'),d.cost);countUp($('#a3'),d.profit);countUp($('#a4'),d.margin,n=>n.toFixed(1)+'%');
+ $('#best').innerHTML=d.products.slice(0,5).map(item).join('')||'<p class="muted">No sales in this period</p>';
+ $('#worst').innerHTML=d.products.slice(-5).reverse().map(item).join('')||'<p class="muted">No sales in this period</p>';
+ $('#tb').innerHTML=d.products.map(p=>`<tr><td><b>${esc(p.name)}</b></td><td>${esc(p.category)}</td><td class="r">${p.qty}</td><td class="r">${inr(p.revenue)}</td><td class="r" style="color:${p.profit>=0?'var(--ok)':'var(--bad)'};font-weight:600">${inr(p.profit)}</td><td style="min-width:130px">${p.margin}%<div class="bar"><i style="width:${Math.max(0,Math.min(100,p.margin))}%"></i></div></td></tr>`).join('');
+ if(typeof Chart==='undefined')return;c1?.destroy();c2?.destroy();const L=d.categories.map(c=>c.category);
+ c1=new Chart($('#c1'),{type:'bar',data:{labels:L,datasets:[{label:'Revenue',data:d.categories.map(c=>c.revenue),backgroundColor:'#6d4aff',borderRadius:8},{label:'Profit',data:d.categories.map(c=>c.profit),backgroundColor:'#12b981',borderRadius:8}]}});
+ c2=new Chart($('#c2'),{type:'doughnut',data:{labels:L,datasets:[{data:d.categories.map(c=>Math.max(c.margin,0)),backgroundColor:['#6d4aff','#00c2e0','#f59e0b','#12b981','#f43f5e','#ec4899'],borderWidth:0}]},options:{cutout:'65%'}})}
+$('#days').onchange=load;load();
+</script>{% endblock %}

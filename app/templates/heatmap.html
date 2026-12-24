@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block title %}Stock Map{% endblock %}
+{% block content %}<div class="row"><div class="grow"><h1>Stock Heatmap</h1><p class="sub">Every product at a glance — click a tile to open it in Inventory</p></div><select id="cat" style="width:200px"></select></div>
+<div class="row" style="margin-bottom:16px" id="leg"></div><div class="hm" id="hm"></div>
+<style>.hm{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}.t{border-radius:18px;padding:16px;color:#fff;cursor:pointer;transition:.25s;position:relative;overflow:hidden;animation:fade .5s both;box-shadow:0 8px 22px rgba(0,0,0,.15)}.t:hover{transform:translateY(-5px) scale(1.03)}.t b{display:block;font-size:14px;line-height:1.25}.t small{opacity:.85}.t em{display:block;font-style:normal;font-size:30px;font-weight:800;margin-top:10px;letter-spacing:-.04em}.t.g{background:linear-gradient(135deg,#10b981,#059669)}.t.a{background:linear-gradient(135deg,#f59e0b,#ea580c)}.t.r{background:linear-gradient(135deg,#f43f5e,#be123c)}.t.r.z{animation:pulse 1.6s infinite}@keyframes pulse{50%{box-shadow:0 0 0 8px rgba(244,63,94,.25)}}</style>{% endblock %}
+{% block scripts %}<script>
+let P=[];const st=p=>p.stock<=p.reorder_level?'r':p.stock<=p.reorder_level*2?'a':'g';
+(async()=>{const[c,pp]=await Promise.all([api('/api/categories'),api('/api/products')]);P=pp;$('#cat').innerHTML='<option value="">All categories</option>'+c.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');draw()})();
+function draw(){const f=$('#cat').value,L=P.filter(p=>!f||p.category_id==f),n={g:0,a:0,r:0};L.forEach(p=>n[st(p)]++);
+ $('#leg').innerHTML=`<span class="badge b-ok">${n.g} healthy</span><span class="badge b-low">${n.a} running low</span><span class="badge b-out">${n.r} critical</span>`;
+ $('#hm').innerHTML=L.sort((a,b)=>a.stock/Math.max(a.reorder_level,1)-b.stock/Math.max(b.reorder_level,1)).map((p,i)=>`<div class="t ${st(p)} ${p.stock<=0?'z':''}" style="animation-delay:${i*18}ms" title="Reorder at ${p.reorder_level}" onclick="location='/inventory?q=${encodeURIComponent(p.sku)}'"><small>${esc(p.sku)}</small><b>${esc(p.name)}</b><em>${p.stock}</em><small>${esc(p.unit)} left</small></div>`).join('')}
+$('#cat').onchange=draw;
+</script>{% endblock %}
